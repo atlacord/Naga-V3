@@ -13,6 +13,7 @@ const {
 } = require('discord.js');
 const path = require('path');
 const { createCanvas, registerFont } = require('canvas');
+const profile = require('../../models/Profile');
 
 const sentences = require('../../assets/typing/typingsentences.json');
 
@@ -34,6 +35,13 @@ function calculateCredits(wpm) {
   } else {
     return 500; // 70+ WPM
   }
+}
+
+async function addCreditsToWallet(userId, credits) {
+    await profile.updateOne(
+        { _id: userId, 'data.economy.wallet': { $type: 'number' } },
+        { $inc: { 'data.economy.wallet': credits } }
+    );
 }
 
 function wrapText(ctx, text, maxWidth) {
@@ -90,15 +98,18 @@ class TypingQuizGame {
         this.startingMessage = startingMessage;
     }
 
-    async runQuiz(channel, user) {
+    async runQuiz(channelOrInteraction, user) {
+        const isInteraction = channelOrInteraction.isChatInputCommand?.() ?? false;
+        const channel = isInteraction ? channelOrInteraction.channel : channelOrInteraction;
         const sentence = sentences[Math.floor(Math.random() * sentences.length)].trim();
         const attachment = createTypingQuizImage(sentence);
 
-        this.container.utils.sendMessage(channel, {
+        await this.container.utils.sendMessage(isInteraction ? channelOrInteraction : channel, {
             files: [attachment]
         });
         
         const startTime = Date.now()
+        let credits = 100;
         try {
                 const collected = await channel.awaitMessages({
                     filter: message => message.author.id === user.id,
@@ -116,7 +127,7 @@ class TypingQuizGame {
 
                     const wpm = wordCount / totalMinutes
 
-                    const credits = calculateCredits(wpm)
+                    credits = calculateCredits(wpm)
 
                     await this.container.utils.sendSuccess(channel, `You got it! You typed ${wordCount} words in ${Math.floor(totalSeconds)} seconds (${Math.floor(wpm)} WPM), and earned ${credits} credits!`);
                 } else {
@@ -126,9 +137,11 @@ class TypingQuizGame {
                 console.error(err)
                 await this.container.utils.sendError(channel, `You timed out! You earned 100 credits for trying.`);
             }
+
+        await addCreditsToWallet(user.id, credits);
     }
 
-    async runApplicationQuiz(channel, user) {
+    async runApplicationQuiz(channel, user) {   // this should never be used, really - just a contingency in case the priveleged intent for message content is not enabled (app quiz actually doesnt call this function, it calls the base runQuiz)
         const sentence = sentences[Math.floor(Math.random() * sentences.length)].trim();
         const attachment = createTypingQuizImage(sentence);
 
@@ -210,15 +223,17 @@ class TypingQuizGame {
                 )]
             });
             await this.container.utils.sendError(channel, 'You ran out of time! You earned 100 credits for trying.');
+            await addCreditsToWallet(user.id, 100);
             return;
         }
 
         const answer = modalInteraction.fields.getTextInputValue('sentence').trim();
+        let credits = 100;
         if (answer === sentence) {
             const totalSeconds = (Date.now() - startTime) / 1000;
             const wordCount = sentence.split(/\s+/).length;
             const wpm = wordCount / (totalSeconds / 60);
-            const credits = calculateCredits(wpm);
+            credits = calculateCredits(wpm);
 
             await this.container.utils.sendSuccess(modalInteraction, `You got it! You typed ${wordCount} words in ${Math.floor(totalSeconds)} seconds (${Math.floor(wpm)} WPM), and earned ${credits} credits.`);
 
@@ -237,6 +252,8 @@ class TypingQuizGame {
                 )]
             });
         }
+
+        await addCreditsToWallet(user.id, credits);
     }
 }
 

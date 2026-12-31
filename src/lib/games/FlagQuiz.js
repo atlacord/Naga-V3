@@ -11,6 +11,7 @@ const {
     TextInputBuilder,
     TextInputStyle
 } = require('discord.js');
+const profile = require('../../models/Profile');
 
 const flags = Object.entries(require('../../assets/flags/flagcodes.json'));
 const startingMessage = `Guess the succeeding country by its flag in under 30 seconds:
@@ -18,6 +19,13 @@ const startingMessage = `Guess the succeeding country by its flag in under 30 se
 - Answering succeeding flags earns 100 credits
 - You only have 1 attempt per question
 - Game begins in 5 seconds...`;
+
+async function addCreditsToWallet(userId, credits) { // this function is duplicated in typingquiz and I should probably put it somewhere else
+    await profile.updateOne(
+        { _id: userId, 'data.economy.wallet': { $type: 'number' } },
+        { $inc: { 'data.economy.wallet': credits } }
+    );
+}
 
 class FlagQuizGame {
     constructor(container) {
@@ -60,9 +68,11 @@ class FlagQuizGame {
                 await this.container.utils.sendError(channel, `Time's up! It was **${displayName}**. You earned ${credits} credits!`);
             }
         }
+
+        await addCreditsToWallet(user.id, credits);
     }
 
-    async runApplicationQuiz(channel, user) {
+    async runApplicationQuiz(channel, user) { // this is the primary way to run this game
         await new Promise(resolve => setTimeout(resolve, 5000));
 
         let playing = true;
@@ -165,6 +175,8 @@ class FlagQuizGame {
                 playing = false;
             }
         }
+
+        await addCreditsToWallet(user.id, credits);
     }
 }
 

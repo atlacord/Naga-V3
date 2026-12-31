@@ -61,12 +61,7 @@ class Game extends Subcommand {
     }
 
     async typingQuizChatInput(interaction) {
-        await this.container.utils.sendMessage(
-            interaction,
-            this.typingQuiz.startingMessage
-        );
-
-        return this.typingQuiz.runApplicationQuiz(interaction.channel, interaction.user);
+        return this.typingQuiz.runApplicationQuiz(interaction.channel, interaction.user); // there is an optional typingQuizChatInput that uses components only but it sucks ass lol - not recommended
     }
 
     registerApplicationCommands(registry) {
