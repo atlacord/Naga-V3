@@ -77,12 +77,12 @@ class Game extends Subcommand {
                 .addSubcommand((subcommand) =>
                     subcommand
                         .setName('flagquiz')
-                        .setDescription('Guess the country from the flag.')
+                        .setDescription('Are you a flag guru?')
                 )
                 .addSubcommand((subcommand) =>
                     subcommand
                         .setName('typingquiz')
-                        .setDescription('Test your typing speed.')
+                        .setDescription('How fast can you type?')
                 )
         );
     }
